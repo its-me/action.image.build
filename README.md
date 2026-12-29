@@ -16,7 +16,8 @@ this account's image repositories repeats:
   registry error (e.g. a GHCR auth timeout while resolving the base image)
   otherwise fails the whole job
 - in digest mode, uploads the digest as an artifact for
-  [its-me/action.image.assemble](https://github.com/its-me/action.image.assemble)
+  [its-me/action.image.assemble](https://github.com/its-me/action.image.assemble),
+  retrying a failed upload once
 
 Together with action.image.assemble and
 [its-me/action.image.mirror](https://github.com/its-me/action.image.mirror)
@@ -136,7 +137,7 @@ manifest without provenance attestations. Digest mode isn't available then.
 | `registry`    | Registry to log in to. Defaults to the one derived from `image`: its first path segment when that contains a `.` or `:` or is `localhost`, otherwise Docker Hub. | derived |
 | `username`    | Username for logging in to the registry. No login happens when empty. | `''` |
 | `password`    | Password or token for logging in to the registry. | `''` |
-| `retry-delay` | Seconds to wait before retrying a failed login or build. | `30` |
+| `retry-delay` | Seconds to wait before retrying a failed login, build or digest upload. | `30` |
 
 ## Outputs
 

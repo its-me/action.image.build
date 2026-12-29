@@ -85,7 +85,7 @@ inputs:
     required: false
     default: ''
   retry-delay:
-    description: Seconds to wait before retrying a failed login or build.
+    description: Seconds to wait before retrying a failed login, build or digest upload.
     required: false
     default: '30'
 
@@ -286,11 +286,36 @@ runs:
         fi
         touch "$DIR/${DIGEST#sha256:}"
 
+    # upload-artifact retries 5xx responses itself but gives up on a dropped
+    # connection (e.g. ECONNRESET), so a failed upload is retried once. The
+    # first attempt may have been saved even though its reply was lost, hence
+    # "overwrite".
     - name: Upload digest
+      id: upload
       if: steps.prepare.outputs.mode == 'digest'
+      continue-on-error: true
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ steps.prepare.outputs.artifact }}
         path: ${{ steps.prepare.outputs.dir }}/*
         if-no-files-found: error
         retention-days: 1
+
+    - name: Wait before retrying the digest upload
+      if: steps.upload.outcome == 'failure'
+      shell: bash
+      env:
+        RETRY_DELAY: ${{ inputs.retry-delay }}
+      run: |
+        echo "::warning::Digest upload failed, retrying in ${RETRY_DELAY}s"
+        sleep "$RETRY_DELAY"
+
+    - name: Upload digest (retry)
+      if: steps.upload.outcome == 'failure'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ steps.prepare.outputs.artifact }}
+        path: ${{ steps.prepare.outputs.dir }}/*
+        if-no-files-found: error
+        retention-days: 1
+        overwrite: true
